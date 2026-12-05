@@ -13,12 +13,15 @@ class RadioModderApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark().copyWith(
+      title: 'GTA RADIO MODDER',
+      theme: ThemeData(
+        brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF0B1120),
-        colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF38BDF8),
-          surface: Color(0xFF1E293B),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF38BDF8),
+          brightness: Brightness.dark,
         ),
+        useMaterial3: true,
       ),
       home: const RadioHome(),
     );
@@ -33,45 +36,60 @@ class RadioHome extends StatefulWidget {
 }
 
 class _RadioHomeState extends State<RadioHome> {
-  String? archiveName;
-  String? archivePath;
-  final List<PlatformFile> songs = [];
-  String status = 'اختر أرشيف محطة الراديو للبدء';
+  String? fileName;
+  String? filePath;
+  int? fileSize;
+  bool loading = false;
 
-  Future<void> selectArchive() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['rpf'],
-    );
+  Future<void> selectRpf() async {
+    try {
+      setState(() => loading = true);
 
-    if (result == null || result.files.isEmpty) return;
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['rpf'],
+        allowMultiple: false,
+      );
 
-    setState(() {
-      archiveName = result.files.first.name;
-      archivePath = result.files.first.path;
-      status = 'تم اختيار الأرشيف بنجاح';
-    });
+      if (result == null || result.files.isEmpty) {
+        return;
+      }
+
+      final file = result.files.first;
+
+      setState(() {
+        fileName = file.name;
+        filePath = file.path;
+        fileSize = file.size;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم اختيار ملف RPF بنجاح'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('حدث خطأ: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
   }
 
-  Future<void> importMusic() async {
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.audio,
-      allowMultiple: true,
-    );
-
-    if (result == null) return;
-
-    setState(() {
-      songs.addAll(result.files);
-      status = 'تمت إضافة ${result.files.length} ملف صوتي';
-    });
-  }
-
-  void clearSongs() {
-    setState(() {
-      songs.clear();
-      status = 'تم مسح قائمة الأغاني';
-    });
+  String formatSize(int? bytes) {
+    if (bytes == null) return 'غير معروف';
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(2)} KB';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
   }
 
   Widget actionCard({
@@ -87,11 +105,18 @@ class _RadioHomeState extends State<RadioHome> {
         borderRadius: BorderRadius.circular(18),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.all(18),
-        leading: Icon(icon, color: const Color(0xFF38BDF8), size: 34),
+        contentPadding: const EdgeInsets.all(16),
+        leading: Icon(
+          icon,
+          color: const Color(0xFF38BDF8),
+          size: 34,
+        ),
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6),
@@ -107,125 +132,148 @@ class _RadioHomeState extends State<RadioHome> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: const Color(0xFF111827),
+        centerTitle: true,
         title: const Text(
           'GTA RADIO MODDER',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        centerTitle: true,
-        backgroundColor: const Color(0xFF0B1120),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          const SizedBox(height: 25),
-          const Icon(
-            Icons.graphic_eq,
-            size: 85,
-            color: Color(0xFF38BDF8),
-          ),
-          const SizedBox(height: 12),
-          const Center(
-            child: Text(
-              'GTA V RADIO WORKSHOP',
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Center(
-            child: Text(
-              'Customize your Los Santos radio',
-              style: TextStyle(color: Colors.white60),
-            ),
-          ),
-          const SizedBox(height: 35),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const SizedBox(height: 25),
 
-          actionCard(
-            icon: Icons.folder_open,
-            title: 'Select RPF Archive',
-            subtitle: archiveName ?? 'Choose a radio .rpf file',
-            onTap: selectArchive,
-          ),
-
-          actionCard(
-            icon: Icons.library_music,
-            title: 'Import Music',
-            subtitle: 'Add your own audio files',
-            onTap: importMusic,
-          ),
-
-          Card(
-            color: const Color(0xFF1E293B),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+            const Icon(
+              Icons.graphic_eq,
+              size: 90,
+              color: Color(0xFF38BDF8),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Imported Music',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (songs.isEmpty)
-                    const Text(
-                      'No music imported yet',
-                      style: TextStyle(color: Colors.white54),
-                    ),
-                  ...songs.asMap().entries.map((entry) {
-                    return ListTile(
-                      dense: true,
-                      leading: const Icon(
-                        Icons.music_note,
-                        color: Color(0xFF38BDF8),
-                      ),
-                      title: Text(
-                        entry.value.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        '${(entry.value.size / 1024 / 1024).toStringAsFixed(2)} MB',
-                      ),
-                    );
-                  }),
-                  if (songs.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: clearSongs,
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Clear list'),
-                    ),
-                ],
+
+            const SizedBox(height: 15),
+
+            const Center(
+              child: Text(
+                'GTA V RADIO WORKSHOP',
+                style: TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
 
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF1E293B),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Text(
-              status,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF4ADEB0)),
-            ),
-          ),
+            const SizedBox(height: 8),
 
-          const SizedBox(height: 18),
-          const Text(
-            'RPF editing engine is not implemented yet. '
-            'Your original game files are not modified.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white54, fontSize: 12),
-          ),
-        ],
+            const Center(
+              child: Text(
+                'Customize your Los Santos radio',
+                style: TextStyle(
+                  color: Colors.white60,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 35),
+
+            actionCard(
+              icon: Icons.folder_open,
+              title: 'Select RPF Archive',
+              subtitle: 'Choose RADIO_02_POP.rpf',
+              onTap: loading ? () {} : selectRpf,
+            ),
+
+            if (loading)
+              const Center(
+                child: CircularProgressIndicator(),
+              ),
+
+            if (fileName != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: const Color(0xFF172554),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'SELECTED ARCHIVE',
+                        style: TextStyle(
+                          color: Color(0xFF38BDF8),
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text('File: $fileName'),
+                      const SizedBox(height: 8),
+                      Text('Size: ${formatSize(fileSize)}'),
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        'Path: ${filePath ?? "غير متاح"}',
+                        style: const TextStyle(
+                          color: Colors.white60,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            const SizedBox(height: 8),
+
+            actionCard(
+              icon: Icons.library_music,
+              title: 'AWC Audio Extractor',
+              subtitle: 'Coming in next development stage',
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('ميزة استخراج AWC قيد التطوير'),
+                  ),
+                );
+              },
+            ),
+
+            actionCard(
+              icon: Icons.music_note,
+              title: 'Import Music',
+              subtitle: 'Coming in next development stage',
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('ميزة استيراد الموسيقى قيد التطوير'),
+                  ),
+                );
+              },
+            ),
+
+            actionCard(
+              icon: Icons.backup,
+              title: 'Create Backup',
+              subtitle: 'Coming in next development stage',
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('ميزة النسخ الاحتياطي قيد التطوير'),
+                  ),
+                );
+              },
+            ),
+
+            const SizedBox(height: 25),
+
+            const Center(
+              child: Text(
+                'GTA RADIO MODDER • Android',
+                style: TextStyle(color: Colors.white38),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
